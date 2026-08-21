@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FORMACERO | Menú</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100%;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #e0b8ae1e;
+            color: #202124;
+        }
+
+        body {
+            min-height: 100vh;
+        }
+
+        .page {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            height: 76px;
+            background: #ffffff;
+            border-bottom: 3px solid #c8102e;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 42px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            width: 210px;
+        }
+
+      .brand img {
+    width: 65%;
+    height: auto;
+    display: block;
+    object-fit: contain;
+    filter: brightness(0) saturate(100%)
+            invert(15%) sepia(89%)
+            saturate(4048%) hue-rotate(343deg)
+            brightness(83%) contrast(92%);
+}
+
+        .user-area {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            font-size: 13px;
+            color: #c8102e;
+        }
+
+        .user-name {
+            font-weight: 700;
+            color: #333333;
+        }
+
+        .logout {
+            border: 1px solid #c8102e;
+            background: #ffffff;
+            color: #c8102e;
+            border-radius: 6px;
+            padding: 9px 16px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: .2s ease;
+        }
+
+        .logout:hover {
+            background: #c8102e;
+            color: #ffffff;
+        }
+
+        .content {
+            width: min(1050px, calc(100% - 40px));
+            margin: 0 auto;
+            padding: 58px 0;
+        }
+
+        .welcome {
+            margin-bottom: 34px;
+        }
+
+        .welcome h1 {
+            font-size: 30px;
+            margin-bottom: 8px;
+            color: #222222;
+        }
+
+        .welcome p {
+            color: #777777;
+            font-size: 14px;
+        }
+
+        .red-line {
+            width: 52px;
+            height: 4px;
+            background: rgb(200, 16, 46);
+            border-radius: 5px;
+            margin-top: 16px;
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .menu-button {
+            min-height: 165px;
+            border: 1px solid #e5e5e5;
+            border-radius: 12px;
+            background: #ffffff;
+            padding: 28px;
+            text-align: left;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0,0,0,.04);
+            transition: .22s ease;
+        }
+
+        .menu-button:hover {
+            transform: translateY(-3px);
+            border-color: #c8102e;
+            box-shadow: 0 10px 28px rgba(200,16,46,.10);
+        }
+
+        .icon {
+            width: 46px;
+            height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: #fff1f3;
+            color: #c8102e;
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 20px;
+        }
+
+        .menu-button h2 {
+            font-size: 18px;
+            color: #252525;
+            margin-bottom: 7px;
+        }
+
+        .menu-button p {
+            font-size: 13px;
+            color: #858585;
+            line-height: 1.5;
+        }
+
+        .footer {
+            margin-top: 48px;
+            text-align: center;
+            font-size: 11px;
+            color: #ec0000;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        @media (max-width: 650px) {
+            .header {
+                height: auto;
+                min-height: 70px;
+                padding: 15px 20px;
+                gap: 15px;
+            }
+
+            .brand {
+                width: 175px;
+            }
+
+            .user-area {
+                gap: 8px;
+            }
+
+            .user-name {
+                display: none;
+            }
+
+            .content {
+                width: min(100% - 28px, 500px);
+                padding: 35px 0;
+            }
+
+            .welcome h1 {
+                font-size: 25px;
+            }
+
+            .menu-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .menu-button {
+                min-height: 135px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+
+        <header class="header">
+            <div class="brand">
+                <img src="data:image/webp;base64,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" alt="Logo Formacero">
+            </div>
+
+            <div class="user-area">
+                <span>Usuario: <span class="user-name" id="userName">Usuario</span></span>
+                <button class="logout" onclick="cerrarSesion()">Cerrar sesión</button>
+            </div>
+        </header>
+
+        <main class="content">
+            <section class="welcome">
+                <h1>Menú principal</h1>
+                <p>Selecciona una opción para continuar.</p>
+                <div class="red-line"></div>
+            </section>
+
+            <section class="menu-grid">
+
+                <button class="menu-button" onclick="window.location.href='produccion.html'">
+                  <div class="icon">01</div>
+                  <h2>Panorama de Producción · Tubería y Perfilería</h2>
+                  <p>panorama.</p>
+                </button>
+                
+                <button class="menu-button" onclick="abrirModulo('creditos')">
+                    <div class="icon">02</div>
+                    <h2>Créditos</h2>
+                    <p>Gestionar solicitudes y operaciones de crédito.</p>
+                </button>
+
+                <button class="menu-button" onclick="abrirModulo('pagos')">
+                    <div class="icon">03</div>
+                    <h2>Pagos</h2>
+                    <p>Registrar y consultar pagos realizados.</p>
+                </button>
+
+                <button class="menu-button" onclick="abrirModulo('reportes')">
+                    <div class="icon">04</div>
+                    <h2>Reportes</h2>
+                    <p>Consultar información y generar reportes del sistema.</p>
+                </button>
+
+            </section>
+
+            <div class="footer">
+                Sistema de gestión · FORMACERO
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const token = localStorage.getItem("formacero_token");
+        const usuario = localStorage.getItem("formacero_usuario");
+
+        if (!token) { window.location.href = "login.html"; }
+
+        if (usuario) {
+            document.getElementById("userName").textContent = usuario;
+        }
+
+        function abrirModulo(modulo) {
+            // Estos botones quedan preparados para conectar cada módulo después.
+            const nombres = {
+                clientes: "Clientes",
+                creditos: "Créditos",
+                pagos: "Pagos",
+                reportes: "Reportes"
+            };
+
+            alert("Módulo " + nombres[modulo] + " listo para conectar.");
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem("formacero_usuario");
+            localStorage.removeItem("formacero_token");
+            window.location.href = "login.html";
+        }
+    </script>
+</body>
+</html>

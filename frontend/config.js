@@ -2,7 +2,7 @@
 // PRUEBA LOCAL: backend en 8010.
 // PRODUCCIÓN: cambia RENDER_API_URL por la URL real de Render.
 
-const RENDER_API_URL = "https://TU-BACKEND.onrender.com";
+const RENDER_API_URL = "https://formacero.onrender.com";
 
 const isLocal =
     location.protocol === "file:" ||

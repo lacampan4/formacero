@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FORMACERO | Acceso</title>
+
+    <style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;font-family:Arial,Helvetica,sans-serif}
+
+body{overflow:hidden;background:#fff;color:#1b1b1b}
+
+.login-page{position:relative;width:100%;height:100vh;min-height:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;overflow:hidden}
+
+.login-page::before{content:"";position:absolute;top:0;left:0;width:100%;height:5px;background:#c8102e}
+
+.metal-texture,.light{display:none}
+
+.outside-logo{position:relative;z-index:5;width:250px;max-width:calc(100% - 40px);display:flex;justify-content:center;margin-bottom:0}
+
+.outside-logo img{width:100%;height:auto;display:block;object-fit:contain;filter:brightness(0) saturate(100%) invert(15%) sepia(93%) saturate(4478%) hue-rotate(345deg) brightness(86%) contrast(101%)}
+
+.login-container{position:relative;z-index:5;width:400px;max-width:calc(100% - 40px);padding:34px 38px 30px;background:#fff;border:1px solid #e5e5e5;border-radius:10px;box-shadow:0 10px 35px rgba(0,0,0,.08);animation:appear .5s ease forwards}
+
+@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+.login-title{text-align:center;margin-bottom:28px}
+
+.login-title h1{font-size:25px;font-weight:700;color:#1d1d1d}
+
+.login-title p{margin-top:7px;font-size:13px;color:#777}
+
+.form-group{margin-bottom:18px}
+
+
+.form-group label{display:block;margin-bottom:7px;font-size:12px;font-weight:700;color:#333;text-transform:uppercase;letter-spacing:.5px}
+
+.input-wrapper input{width:100%;height:48px;padding:0 14px;border:1px solid #d7d7d7;border-radius:6px;background:#fafafa;color:#222;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+
+.input-wrapper input:focus{border-color:#c8102e;background:#fff;box-shadow:0 0 0 3px rgba(200,16,46,.10)}
+
+.input-wrapper input::placeholder{color:#aaa}
+
+.login-button{width:100%;height:48px;margin-top:6px;border:none;border-radius:6px;background:#c8102e;color:#fff;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:background .2s,transform .15s,box-shadow .2s}
+
+.login-button:hover{background:#a80d27;box-shadow:0 6px 16px rgba(200,16,46,.22)}
+
+.login-button:active{transform:scale(.985)}
+
+.login-button.loading{cursor:wait;opacity:.75}
+
+.message{display:none;margin-top:15px;padding:10px 12px;border-radius:6px;text-align:center;font-size:13px}
+
+.message.error{display:block;background:#fff1f3;color:#b10e29;border:1px solid #f2c6ce}
+
+.footer{margin-top:24px;text-align:center;font-size:10px;letter-spacing:1px;color:#999;text-transform:uppercase}
+
+@media(max-width:600px){
+.login-page{min-height:100vh;padding:20px 0}
+.outside-logo{width:220px}
+.login-container{width:390px;max-width:calc(100% - 28px);padding:32px 28px 28px}
+.login-title h1{font-size:22px}
+}
+
+@media(max-width:380px){
+.outside-logo{width:200px}
+.login-container{padding:28px 22px 25px}
+}
+.main-title {
+    position: relative;
+    z-index: 5;
+    margin-top: -5px;
+    margin-bottom: 0;
+    text-align: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+    color: #c8102e;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<body>
+    <main class="login-page">
+        <div class="light light-one"></div>
+        <div class="light light-two"></div>
+
+        <div class="outside-logo">
+            <img src="data:image/webp;base64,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" alt="Logo Formacero">
+        </div>
+
+           <h1 class="main-title">Sistema de Gestión de formacero</h1>
+
+        <section class="login-container">
+            <div class="login-title">
+                <h1>Bienvenido</h1>
+                <p>Ingresa tus credenciales para continuar</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="usuario">Usuario</label>
+                    <div class="input-wrapper">
+                        <input
+                            type="text"
+                            id="usuario"
+                            name="usuario"
+                            placeholder="Ingresa tu usuario"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Contraseña</label>
+                    <div class="input-wrapper">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Ingresa tu contraseña"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <button type="submit" class="login-button" id="loginButton">
+                    Ingresar
+                </button>
+
+                <div id="message" class="message"></div>
+            </form>
+
+            <div class="footer">
+                Acceso seguro
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /*
+         * Backend futuro:
+         * const API_BASE = "https://tu-backend.onrender.com";
+         */
+        const API_BASE = "https://formacero.onrender.com";
+
+        const loginForm = document.getElementById("loginForm");
+        const loginButton = document.getElementById("loginButton");
+        const message = document.getElementById("message");
+
+        loginForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const usuario = document.getElementById("usuario").value.trim();
+            const password = document.getElementById("password").value;
+
+            if (!usuario || !password) {
+                showMessage("Por favor completa todos los campos.", "error");
+                return;
+            }
+
+            loginButton.classList.add("loading");
+            loginButton.disabled = true;
+            loginButton.textContent = "Ingresando...";
+            message.style.display = "none";
+
+                try {
+                const response = await fetch(`${API_BASE}/api/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ usuario, password })
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || "Credenciales incorrectas");
+
+                localStorage.setItem("formacero_token", data.token);
+                localStorage.setItem("formacero_usuario", data.usuario);
+                window.location.href = "menu.html";
+            } catch (error) {
+                showMessage(error.message || "No fue posible conectar con el servidor.", "error");
+                loginButton.classList.remove("loading");
+                loginButton.disabled = false;
+                loginButton.textContent = "Ingresar";
+            }
+        });
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className = "message " + type;
+            message.style.display = "block";
+        }
+    </script>
+</body>
+</html>

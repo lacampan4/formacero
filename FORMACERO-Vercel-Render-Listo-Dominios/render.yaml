@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: formacero-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "https://formacero.vercel.app,https://formacero-git-main-lacampana.vercel.app,https://formacero-ho9fit1x2-lacampana.vercel.app"
+      - key: TOKEN_MINUTES
+        value: "480"

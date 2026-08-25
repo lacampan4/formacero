@@ -2,39 +2,12 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
-import pkg from "pg";
 
 dotenv.config();
 
-const { Pool } = pkg;
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
-
-// Conexión a Neon PostgreSQL
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
-
-// Crear tabla automática de usuarios al iniciar
-const initDb = async () => {
-  try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS usuarios (
-        id SERIAL PRIMARY KEY,
-        usuario VARCHAR(50) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL,
-        creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-    console.log("Conectado a Neon PostgreSQL: Tabla 'usuarios' lista.");
-  } catch (err) {
-    console.error("Error conectando a la BD de Neon:", err.message);
-  }
-};
-
-initDb();
 
 const allowedOrigins = (process.env.FRONTEND_URL || "")
   .split(",")
@@ -44,6 +17,8 @@ const allowedOrigins = (process.env.FRONTEND_URL || "")
 app.use(
   cors({
     origin(origin, callback) {
+      // Permite herramientas locales sin Origin y, en producción, solo los
+      // dominios indicados en FRONTEND_URL.
       if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin.replace(/\/$/, ""))) {
         return callback(null, true);
       }
@@ -72,7 +47,7 @@ app.post("/api/login", (req, res) => {
   }
 
   if (!process.env.ADMIN_USER || !process.env.ADMIN_PASSWORD || !JWT_SECRET) {
-    console.error("Faltan variables de entorno en Render.");
+    console.error("Faltan variables ADMIN_USER, ADMIN_PASSWORD o JWT_SECRET en Render.");
     return res.status(500).json({ message: "El servidor no está configurado correctamente." });
   }
 

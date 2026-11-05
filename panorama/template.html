@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panorama de Producción · Tubería y Perfilería · Formaceros</title>
 <script src="auth.js"></script>
+<script src="config.js"></script>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon/favicon-16.png">
@@ -162,6 +163,7 @@
       <div class="meta" id="headerMeta"></div>
     </div>
   </div>
+  <button type="button" class="btn-volver-menu" id="btnActualizar" onclick="actualizarDatos(this)">⟳ Actualizar datos</button>
   </div>
   <div class="logo-badge"><img src="assets/formacero.webp" alt="Formaceros" style="image-rendering:auto;"></div>
 </header>
@@ -2232,6 +2234,28 @@ document.getElementById('headerMeta').innerHTML =
       document.querySelectorAll(".navbar li.has-dropdown.open").forEach(function (li) { li.classList.remove("open"); });
     }
   });
+</script>
+<script>
+  async function actualizarDatos(btn) {
+    const texto = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    try {
+      const api = (window.FORMACERO_API_BASE || '').replace(/\/$/, '');
+      const r = await fetch(api + '/api/actualizar-panorama', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + sessionStorage.getItem('formacero_token') },
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || 'Error ' + r.status);
+      alert('Actualización en marcha. En unos 3 minutos recarga la página para ver los datos nuevos.');
+    } catch (e) {
+      alert('No se pudo actualizar: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = texto;
+    }
+  }
 </script>
 </body>
 </html>

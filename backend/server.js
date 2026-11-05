@@ -85,6 +85,34 @@ app.get("/api/me", auth, (req, res) => {
   res.json({ ok: true, usuario: req.user.usuario });
 });
 
+// Lanza en GitHub el workflow que regenera el Panorama con los datos de la hoja.
+// GITHUB_TOKEN (Render): token fine-grained con permiso "Actions: Read and write" solo sobre este repo.
+app.post("/api/actualizar-panorama", auth, async (req, res, next) => {
+  if (!process.env.GITHUB_TOKEN) {
+    return res.status(500).json({ message: "Falta la variable GITHUB_TOKEN en Render." });
+  }
+  // Express 4 no captura errores de funciones async: se pasan a mano al manejador de errores
+  const r = await fetch(
+    "https://api.github.com/repos/lacampan4/formacero/actions/workflows/panorama.yml/dispatches",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "formacero-backend",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    }
+  ).catch(next);
+  if (!r) return;
+  if (r.status !== 204) {
+    console.error("GitHub dispatch", r.status, await r.text());
+    return res.status(502).json({ message: `GitHub rechazó la orden (${r.status}). Revisa GITHUB_TOKEN.` });
+  }
+  console.log(`Actualización del Panorama pedida por ${req.user.usuario}`);
+  return res.json({ ok: true });
+});
+
 app.use((err, _req, res, _next) => {
   console.error(err.message);
   res.status(500).json({ message: err.message || "Error interno del servidor" });

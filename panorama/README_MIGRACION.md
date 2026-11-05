@@ -201,3 +201,10 @@ print(json.dumps(dict(total_filas=total, omitidas=omit, fecha_min=data['fecha_mi
 - `template.html`: plantilla completa actual (marcador `__PROD_DATA__`).
 - `seed_families.json`: mapa producto→familia completo.
 - `cambios_template.diff`: cambios de esta sesión sobre la plantilla original.
+
+---
+
+## Apéndice C — Sitio web (Vercel) y actualización
+
+- `frontend/Panorama de Produccion - Tuberia.html` lo genera el robot de GitHub (`.github/workflows/panorama.yml`) con `gen_report.py --html`: todos los días a las 11:00 UTC y cada vez que cambia algo en `panorama/`. No editarlo a mano: los cambios de diseño van en `panorama/template.html`.
+- Botón **⟳ Actualizar datos** (junto a "Importar Excel"): descarga la hoja pública y recalcula el informe en el navegador con las mismas reglas que `gen_report.py` (función `datasetDeHoja` en la plantilla). Si cambias una regla, cámbiala en los dos lados.

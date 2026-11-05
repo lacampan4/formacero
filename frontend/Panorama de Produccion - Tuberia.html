@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panorama de Producción · Tubería y Perfilería · Formaceros</title>
 <script src="auth.js"></script>
+<script src="config.js"></script>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon/favicon-16.png">
@@ -162,6 +163,7 @@
       <div class="meta" id="headerMeta"></div>
     </div>
   </div>
+  <button type="button" class="btn-volver-menu" id="btnActualizar" onclick="actualizarDatos(this)">⟳ Actualizar datos</button>
   </div>
   <div class="logo-badge"><img src="assets/formacero.webp" alt="Formaceros" style="image-rendering:auto;"></div>
 </header>
@@ -223,7 +225,6 @@
     <div class="spacer"></div>
     <button class="btn" id="btnCfg">⚙ Metas y tipo de línea</button>
     <button class="btn primary" id="btnXls">⬆ Importar Excel</button>
-    <button type="button" class="btn primary" id="btnActualizar" onclick="actualizarDatos(this)">⟳ Actualizar datos</button>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -2235,71 +2236,19 @@ document.getElementById('headerMeta').innerHTML =
   });
 </script>
 <script>
-  // Botón "Actualizar datos": descarga la hoja pública y recalcula el informe aquí mismo.
-  // Mismas reglas que panorama/gen_report.py (si cambias una, cambia la otra).
-  const HOJA_CSV = 'https://docs.google.com/spreadsheets/d/1jCCKqV9POHl8-NYu-zq7bSRB92tFyhE3Gda00yWncfw/export?format=csv';
-
-  function datasetDeHoja(text) {
-    const rows = parseDelimitedText(text.replace(/�/g, 'Ñ'));
-    const h = rows.findIndex(r => (r[0] || '').trim() === '# Orden');
-    if (h < 0) throw new Error('la hoja no tiene la fila de títulos "# Orden" (¿cambió el formato?)');
-    const num = s => parseFloat(String(s || '').replace(/\./g, '').replace(',', '.')) || 0;
-    const agg = new Map(), prodDesc = {}, recDesc = {}, usu = {};
-    let total = 0, omit = 0, fMin = null, fMax = null;
-    for (const r of rows.slice(h + 1)) {
-      const m = r.length >= 10 && /^\d+$/.test(r[0].trim()) && r[2].match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-      if (!m) { omit++; continue; }
-      const f = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-      const p = r[3], desc = r[4], rec = r[6];
-      const c = p === 'CHATARRA' ? 'C' : desc.endsWith('PRIMERA') ? 'P' : desc.endsWith('SEGUNDA') ? 'S' : 'O';
-      const u = num(r[9]), k = num(r[8]) * u;
-      const key = [f, rec, p, c].join('|');
-      const a = agg.get(key) || { f, r: rec, p, c, k: 0, u: 0 };
-      a.k += k; a.u += u; agg.set(key, a);
-      prodDesc[p] = desc; recDesc[rec] = r[7];
-      usu[r[1]] = usu[r[1]] || { ordenes: 0, kg: 0 };
-      usu[r[1]].ordenes++; usu[r[1]].kg += k;
-      total++;
-      if (!fMin || f < fMin) fMin = f;
-      if (!fMax || f > fMax) fMax = f;
-    }
-    if (!total) throw new Error('la hoja no trae filas válidas');
-    // meta automática: promedio por día activo (lun-vie, u>0) de los 3 mejores meses con >=5 días activos
-    const day = {}, meses = {}, meta_auto = {};
-    for (const a of agg.values()) if (a.c === 'P' || a.c === 'S') day[a.r + '|' + a.f] = (day[a.r + '|' + a.f] || 0) + a.u;
-    for (const [key, u] of Object.entries(day)) {
-      const [rec, f] = key.split('|');
-      const wd = new Date(f + 'T00:00:00Z').getUTCDay();
-      if (u > 0 && wd !== 0 && wd !== 6) ((meses[rec] = meses[rec] || {})[f.slice(0, 7)] = meses[rec][f.slice(0, 7)] || []).push(u);
-    }
-    const avg = v => v.reduce((s, x) => s + x, 0) / v.length;
-    for (const [rec, ms] of Object.entries(meses)) {
-      const best = Object.entries(ms).filter(([, v]) => v.length >= 5).map(([mo, v]) => [avg(v), mo])
-        .sort((x, y) => y[0] - x[0] || y[1].localeCompare(x[1])).slice(0, 3);
-      if (best.length) meta_auto[rec] = Math.round(avg(best.flatMap(([, mo]) => ms[mo])));
-    }
-    const prod_family = {};
-    for (const p in prodDesc) prod_family[p] = BASE_DATA.prod_family[p] || prodDesc[p].split(' ESP ')[0];
-    for (const x in usu) usu[x].kg = Math.round(usu[x].kg * 100) / 100;
-    const records = [...agg.values()].map(a => ({ ...a, k: Math.round(a.k * 100) / 100, u: Math.round(a.u * 100) / 100 }));
-    return {
-      generado: new Date().toISOString().slice(0, 10), fuente: 'Google Sheets: FORMACERO PRODUCCION',
-      total_filas: total, total_filas_omitidas: omit, fecha_min: fMin, fecha_max: fMax,
-      recurso_desc: recDesc, prod_desc: prodDesc, prod_family, meta_auto, usuarios: usu, records,
-    };
-  }
-
   async function actualizarDatos(btn) {
     const texto = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Trayendo datos…';
+    btn.textContent = 'Enviando…';
     try {
-      const r = await fetch(HOJA_CSV, { cache: 'no-store' });
-      if (!r.ok) throw new Error('Google respondió ' + r.status + ' (¿la hoja sigue pública?)');
-      const data = datasetDeHoja(await r.text());
-      setDataset(data);
-      document.getElementById('headerMeta').innerHTML =
-        `Rango de datos: ${data.fecha_min} a ${data.fecha_max}<br>${fmt(data.total_filas)} órdenes registradas · actualizado ${new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`;
+      const api = (window.FORMACERO_API_BASE || '').replace(/\/$/, '');
+      const r = await fetch(api + '/api/actualizar-panorama', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + sessionStorage.getItem('formacero_token') },
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || 'Error ' + r.status);
+      alert('Actualización en marcha. En unos 3 minutos recarga la página para ver los datos nuevos.');
     } catch (e) {
       alert('No se pudo actualizar: ' + e.message);
     } finally {

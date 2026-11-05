@@ -7,6 +7,9 @@ on:
   schedule:
     - cron: "0 11 * * *"   # 11:00 UTC todos los dias
   workflow_dispatch:        # boton "Run workflow" para correrlo a mano
+  push:                     # regenerar al cambiar la plantilla o el script (el commit del bot no toca estas rutas)
+    branches: [main]
+    paths: ["panorama/**", ".github/workflows/panorama.yml"]
 
 permissions:
   contents: write

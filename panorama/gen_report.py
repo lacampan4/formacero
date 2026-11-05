@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Uso: python3 gen_report.py hoja.csv template.html seed_families.json salida.html
+"""Uso: python3 gen_report.py hoja.csv template.html seed_families.json salida.html [--html]
+--html: deja la pagina completa (doctype/head/body) para el sitio web; sin el flag sale en forma Artifact.
 Regenera el Panorama de Produccion a partir del CSV de la hoja FORMACERO PRODUCCION."""
 import csv, json, re, sys, collections, datetime as dt
 csv_p, tpl_p, fam_p, out_p = sys.argv[1:5]
@@ -44,10 +45,11 @@ data = dict(generado=dt.date.today().isoformat(), fuente='Google Sheets: FORMACE
 if total == 0: sys.exit('ERROR: 0 filas')
 js = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
 t = open(tpl_p, encoding='utf-8').read().replace('__PROD_DATA__', js)
-# forma Artifact: sin doctype/html/head/body externos
-t = re.sub(r'^\s*<!DOCTYPE html>\s*<html[^>]*>\s*<head>', '', t, count=1)
-t = t.replace('</head>', '', 1); t = t.replace('<body>', '', 1)
-t = re.sub(r'</body>\s*</html>\s*$', '', t)
+if '--html' not in sys.argv:
+    # forma Artifact: sin doctype/html/head/body externos
+    t = re.sub(r'^\s*<!DOCTYPE html>\s*<html[^>]*>\s*<head>', '', t, count=1)
+    t = t.replace('</head>', '', 1); t = t.replace('<body>', '', 1)
+    t = re.sub(r'</body>\s*</html>\s*$', '', t)
 open(out_p, 'w', encoding='utf-8').write(t)
 kg = sum(x['k'] for x in records if x['c'] in 'PS')
 print(json.dumps(dict(total_filas=total, omitidas=omit, fecha_min=data['fecha_min'], fecha_max=data['fecha_max'], records=len(records), recursos=len(res_desc), productos=len(prod_desc), kg_PS=round(kg, 1))))

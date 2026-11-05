@@ -1,0 +1,41 @@
+# Actualiza el Panorama de Produccion todos los dias desde la hoja "FORMACERO PRODUCCION".
+# La hoja debe estar compartida como "Cualquier persona con el enlace: Lector".
+# Al hacer push a main, Vercel publica el sitio solo.
+name: Actualizar Panorama
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 11:00 UTC todos los dias
+  workflow_dispatch:        # boton "Run workflow" para correrlo a mano
+
+permissions:
+  contents: write
+
+concurrency: panorama
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar hoja como CSV
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sheet.csv" \
+            "https://docs.google.com/spreadsheets/d/1jCCKqV9POHl8-NYu-zq7bSRB92tFyhE3Gda00yWncfw/export?format=csv"
+          # si la hoja no es publica Google devuelve una pagina de login en vez del CSV
+          grep -q '# Orden' "$RUNNER_TEMP/sheet.csv" || { echo "::error::La descarga no es el CSV esperado (¿la hoja es publica? ¿cambio el formato?)"; head -c 300 "$RUNNER_TEMP/sheet.csv"; exit 1; }
+
+      - name: Generar Panorama
+        run: |
+          python3 -I panorama/gen_report.py "$RUNNER_TEMP/sheet.csv" panorama/template.html panorama/seed_families.json \
+            "frontend/Panorama de Produccion - Tuberia.html" --html
+
+      - name: Publicar (commit a main)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "frontend/Panorama de Produccion - Tuberia.html"
+          git diff --cached --quiet && { echo "Sin cambios"; exit 0; }
+          git commit -m "Panorama: datos al $(date -u +%F)"
+          git push

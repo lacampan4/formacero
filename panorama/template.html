@@ -756,6 +756,9 @@ function categoriaDe(descProd) {
   return 'O';
 }
 function buildDatasetFromRows2D(rows2D, fuente) {
+  // la exportación de la hoja trae una fila "Última actualización…" antes de los títulos: empezar en "# Orden"
+  const hdr = (rows2D || []).findIndex(r => r && String(r[0]).trim() === '# Orden');
+  if (hdr > 0) rows2D = rows2D.slice(hdr);
   if (!rows2D || rows2D.length < 2) throw new Error('El archivo no tiene filas de datos.');
   const headers = rows2D[0];
   const idxUsuario = findCol(headers, ['usuario']);

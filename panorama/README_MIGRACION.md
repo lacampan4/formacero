@@ -206,4 +206,4 @@ print(json.dumps(dict(total_filas=total, omitidas=omit, fecha_min=data['fecha_mi
 
 ## Apéndice C — Sitio web (Vercel) y actualización
 
-- `frontend/Panorama de Produccion - Tuberia.html` lo genera el robot de GitHub (`.github/workflows/panorama.yml`) con `gen_report.py --html`: todos los días a las 11:00 UTC y cada vez que cambia algo en `panorama/`. No editarlo a mano: los cambios de diseño van en `panorama/template.html`.
+- `frontend/Panorama de Produccion - Tuberia.html` lo genera el robot de GitHub (`.github/workflows/panorama.yml`) con `gen_report.py --html`: todos los días a las 6:00 a. m. y 1:30 p. m. (hora Colombia) y cada vez que cambia algo en `panorama/`. No editarlo a mano: los cambios de diseño van en `panorama/template.html`.

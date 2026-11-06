@@ -5,7 +5,8 @@ name: Actualizar Panorama
 
 on:
   schedule:
-    - cron: "0 11 * * *"   # 11:00 UTC todos los dias
+    - cron: "0 11 * * *"   # 11:00 UTC = 6:00 a. m. Colombia, todos los dias
+    - cron: "30 18 * * *"  # 18:30 UTC = 1:30 p. m. Colombia, todos los dias
   workflow_dispatch:        # boton "Run workflow" para correrlo a mano
   push:                     # regenerar al cambiar la plantilla o el script (el commit del bot no toca estas rutas)
     branches: [main]

@@ -12,5 +12,9 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: PRODUCCION_API_URL
+        sync: false
+      - key: PRODUCCION_API_KEY
+        sync: false
       - key: FRONTEND_URL
         value: https://formacero.vercel.app

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panorama de Producción · Tubería y Perfilería · Formaceros</title>
 <script src="auth.js"></script>
+<script src="config.js"></script>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon/favicon-16.png">
@@ -222,6 +223,7 @@
     <button class="btn link" id="fReset">Restablecer filtros</button>
     <div class="spacer"></div>
     <button class="btn" id="btnCfg">⚙ Metas y tipo de línea</button>
+    <button class="btn primary" id="btnApi">⟳ Traer datos de la API</button>
     <button class="btn primary" id="btnXls">⬆ Importar Excel</button>
   </div>
 
@@ -2208,6 +2210,30 @@ function handleFile(file) {
   reader.onerror = function () { xlsStatus.innerHTML = '<div class="xls-status err">❌ Error al leer el archivo.</div>'; };
   reader.readAsArrayBuffer(file);
 }
+
+// ---------- traer datos desde la API de producción (vía backend: la URL y la clave están en Render) ----------
+document.getElementById('btnApi').addEventListener('click', async (ev) => {
+  const btn = ev.currentTarget, label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Cargando…';
+  try {
+    const res = await fetch(window.FORMACERO_API_BASE + '/api/produccion', {
+      headers: { Authorization: 'Bearer ' + sessionStorage.getItem('formacero_token') },
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 401) { window.cerrarSesion(); return; }
+    if (!res.ok) throw new Error(json.message || ('Error ' + res.status));
+    if (!json.success || !Array.isArray(json.data) || !json.data.length) throw new Error('La API no devolvió datos.');
+    // la API devuelve objetos {columna: valor}; se pasan a filas para reutilizar el mismo parser del import de Excel
+    const headers = Object.keys(json.data[0]);
+    const newData = buildDatasetFromRows2D([headers, ...json.data.map(o => headers.map(h => o[h]))], 'API Producción');
+    saveStoredDataset(newData);
+    setDataset(newData);
+  } catch (err) {
+    alert('No se pudieron traer los datos de la API: ' + (err.message || err));
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+});
 
 // ---------- init ----------
 document.getElementById('headerMeta').innerHTML = '';

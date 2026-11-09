@@ -85,6 +85,30 @@ app.get("/api/me", auth, (req, res) => {
   res.json({ ok: true, usuario: req.user.usuario });
 });
 
+// Intermediario hacia la API de producción (Apps Script): la URL y la clave solo viven en Render.
+app.get("/api/produccion", auth, async (_req, res) => {
+  const { PRODUCCION_API_URL, PRODUCCION_API_KEY } = process.env;
+  if (!PRODUCCION_API_URL || !PRODUCCION_API_KEY) {
+    console.error("Faltan variables PRODUCCION_API_URL o PRODUCCION_API_KEY en Render.");
+    return res.status(500).json({ message: "La API de producción no está configurada en el servidor." });
+  }
+
+  try {
+    const url = new URL(PRODUCCION_API_URL);
+    url.searchParams.set("key", PRODUCCION_API_KEY);
+    const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    const data = await r.json().catch(() => null);
+    if (!r.ok || !data || !data.success) {
+      console.error("API de producción respondió", r.status, data && data.error);
+      return res.status(502).json({ message: "La API de producción no devolvió datos (revisa la clave o el acceso del Apps Script)." });
+    }
+    return res.json(data);
+  } catch (err) {
+    console.error("Error llamando a la API de producción:", err.message);
+    return res.status(502).json({ message: "No se pudo conectar con la API de producción." });
+  }
+});
+
 app.use((err, _req, res, _next) => {
   console.error(err.message);
   res.status(500).json({ message: err.message || "Error interno del servidor" });

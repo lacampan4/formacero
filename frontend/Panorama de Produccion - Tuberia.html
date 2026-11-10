@@ -2214,8 +2214,9 @@ function handleFile(file) {
 }
 
 // ---------- traer datos desde la API de producción (vía backend: la URL y la clave están en Render) ----------
-document.getElementById('btnApi').addEventListener('click', async (ev) => {
-  const btn = ev.currentTarget, label = btn.textContent;
+// silencioso: carga automática al abrir; si falla se quedan los datos del HTML sin mostrar alerta
+async function traerDatosApi(silencioso) {
+  const btn = document.getElementById('btnApi'), label = '⟳ Traer datos de la API';
   btn.disabled = true; btn.textContent = 'Cargando…';
   try {
     const res = await fetch(window.FORMACERO_API_BASE + '/api/produccion', {
@@ -2230,11 +2231,12 @@ document.getElementById('btnApi').addEventListener('click', async (ev) => {
     const newData = buildDatasetFromRows2D([headers, ...json.data.map(o => headers.map(h => o[h]))], 'API Producción');
     setDataset(newData);
   } catch (err) {
-    alert('No se pudieron traer los datos de la API: ' + (err.message || err));
+    if (silencioso) console.warn('API de producción:', err); else alert('No se pudieron traer los datos de la API: ' + (err.message || err));
   } finally {
     btn.disabled = false; btn.textContent = label;
   }
-});
+}
+document.getElementById('btnApi').addEventListener('click', () => traerDatosApi(false));
 
 // ---------- init ----------
 document.getElementById('headerMeta').innerHTML = '';
@@ -2246,6 +2248,8 @@ rebuildCompFilterUI();
 renderComparativa();
 document.getElementById('headerMeta').innerHTML =
   `Rango de datos: ${DATA.fecha_min} a ${DATA.fecha_max}<br>${fmt(DATA.total_filas)} órdenes registradas`;
+// al abrir, traer lo más reciente de la API, salvo que el usuario haya importado un Excel propio
+if (!loadStoredDataset()) traerDatosApi(true);
 </script>
 
 <script>

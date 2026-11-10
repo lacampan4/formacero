@@ -672,6 +672,8 @@ function loadStoredConfig() {
 }
 function saveStoredConfig(c) { try { localStorage.setItem(LS_CFG_KEY, JSON.stringify(c)); } catch (e) {} }
 
+// los datos traídos de la API no se guardan: si quedó uno de versiones anteriores, se descarta para no tapar el HTML más nuevo
+if ((loadStoredDataset() || {}).fuente === 'API Producción') clearStoredDataset();
 let DATA = loadStoredDataset() || BASE_DATA;
 let CONFIG = loadStoredConfig() || defaultConfigFor(DATA.recurso_desc);
 // make sure every recurso in DATA has a config entry, and every entry has all fields (migration-safe)
@@ -2226,7 +2228,6 @@ document.getElementById('btnApi').addEventListener('click', async (ev) => {
     // la API devuelve objetos {columna: valor}; se pasan a filas para reutilizar el mismo parser del import de Excel
     const headers = Object.keys(json.data[0]);
     const newData = buildDatasetFromRows2D([headers, ...json.data.map(o => headers.map(h => o[h]))], 'API Producción');
-    saveStoredDataset(newData);
     setDataset(newData);
   } catch (err) {
     alert('No se pudieron traer los datos de la API: ' + (err.message || err));

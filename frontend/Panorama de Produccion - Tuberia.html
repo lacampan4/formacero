@@ -213,10 +213,6 @@
       <select id="fRecurso"><option value="__all__">Todas las líneas</option></select>
     </div>
     <div class="field">
-      <label>Turno</label>
-      <select id="fTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option></select>
-    </div>
-    <div class="field">
       <label>Vista</label>
       <div class="granularity">
         <button data-g="day" class="active">Diaria</button>
@@ -365,6 +361,10 @@
     <div class="field">
       <label>Hasta</label>
       <input type="date" id="cHasta">
+    </div>
+    <div class="field">
+      <label>Turno</label>
+      <select id="cTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option></select>
     </div>
     <div class="field">
       <label>Vista del gráfico</label>
@@ -842,12 +842,11 @@ function buildDatasetFromRows2D(rows2D, fuente) {
 }
 
 // ---------- filter state ----------
-let state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', turno: '__all__', gran: 'day' };
+let state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', gran: 'day' };
 
 const fDesde = document.getElementById('fDesde');
 const fHasta = document.getElementById('fHasta');
 const fRecurso = document.getElementById('fRecurso');
-const fTurno = document.getElementById('fTurno');
 
 function rebuildFilterUI() {
   fDesde.min = fHasta.min = DATA.fecha_min;
@@ -862,8 +861,7 @@ function rebuildFilterUI() {
     opt.textContent = `${r} — ${DATA.recurso_desc[r]}`;
     fRecurso.appendChild(opt);
   }
-  fTurno.value = '__all__';
-  state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', turno: '__all__', gran: state.gran || 'day' };
+  state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', gran: state.gran || 'day' };
 }
 
 function renderBanner() {
@@ -908,7 +906,6 @@ function revertToOriginal() {
 fDesde.addEventListener('change', () => { state.desde = fDesde.value; render(); });
 fHasta.addEventListener('change', () => { state.hasta = fHasta.value; render(); });
 fRecurso.addEventListener('change', () => { state.recurso = fRecurso.value; render(); });
-fTurno.addEventListener('change', () => { state.turno = fTurno.value; render(); });
 document.querySelectorAll('.granularity button').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.granularity button').forEach(b => b.classList.remove('active'));
@@ -974,7 +971,7 @@ function formatBucketLabel(k, gran) {
   return new Date(k + 'T00:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
 }
 function getFiltered() {
-  return DATA.records.filter(x => x.f >= state.desde && x.f <= state.hasta && (state.recurso === '__all__' || x.r === state.recurso) && (state.turno === '__all__' || x.t === state.turno));
+  return DATA.records.filter(x => x.f >= state.desde && x.f <= state.hasta && (state.recurso === '__all__' || x.r === state.recurso));
 }
 
 // ---------- chart renderers (pure SVG, no external deps) ----------
@@ -1702,7 +1699,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ---------- comparativa por grupo y tipo ----------
-let compState = { desde: DATA.fecha_min, hasta: DATA.fecha_max, grupos: new Set([...GRUPOS, 'Sin grupo']), tipos: new Set(TIPOS), gran: 'week', dim: 'tipo', expandedGrupo: new Set(), expandedTipo: new Set() };
+let compState = { desde: DATA.fecha_min, hasta: DATA.fecha_max, grupos: new Set([...GRUPOS, 'Sin grupo']), tipos: new Set(TIPOS), turno: '__all__', gran: 'week', dim: 'tipo', expandedGrupo: new Set(), expandedTipo: new Set() };
 
 function rebuildCompFilterUI() {
   const cDesde = document.getElementById('cDesde');
@@ -1711,6 +1708,7 @@ function rebuildCompFilterUI() {
   cDesde.max = cHasta.max = DATA.fecha_max;
   compState.desde = DATA.fecha_min;
   compState.hasta = DATA.fecha_max;
+  compState.turno = document.getElementById('cTurno').value = '__all__';
   cDesde.value = DATA.fecha_min;
   cHasta.value = DATA.fecha_max;
   compState.grupos = new Set([...GRUPOS, 'Sin grupo']);
@@ -1739,6 +1737,7 @@ function rebuildCompFilterUI() {
 
 document.getElementById('cDesde').addEventListener('change', (e) => { compState.desde = e.target.value; renderComparativa(); });
 document.getElementById('cHasta').addEventListener('change', (e) => { compState.hasta = e.target.value; renderComparativa(); });
+document.getElementById('cTurno').addEventListener('change', (e) => { compState.turno = e.target.value; renderComparativa(); });
 document.querySelectorAll('#cGranBtns button').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('#cGranBtns button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -1789,6 +1788,7 @@ function renderComparativa() {
   const byRecurso = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
+    if (compState.turno !== '__all__' && x.t !== compState.turno) continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';
     if (compState.grupos.size > 0 && !compState.grupos.has(grupo)) continue;
@@ -1975,6 +1975,7 @@ function renderComparativa() {
   const buckets = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
+    if (compState.turno !== '__all__' && x.t !== compState.turno) continue;
     if (x.c !== 'P' && x.c !== 'S') continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';
@@ -2089,7 +2090,6 @@ function renderWeekdayDetail() {
     if (!dateSet.has(rec.f)) continue;
     if (rec.c !== 'P' && rec.c !== 'S') continue;
     if (recursoFilter !== '__all__' && rec.r !== recursoFilter) continue;
-    if (state.turno !== '__all__' && rec.t !== state.turno) continue;
     prodByRecurso[rec.r] = (prodByRecurso[rec.r] || 0) + rec.u;
   }
 

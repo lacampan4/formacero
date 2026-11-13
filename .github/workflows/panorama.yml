@@ -1,12 +1,13 @@
-# Actualiza el Panorama de Produccion todos los dias desde la hoja "FORMACERO PRODUCCION".
+# Actualiza el Panorama de Produccion cada hora desde la hoja "FORMACERO PRODUCCION".
 # La hoja debe estar compartida como "Cualquier persona con el enlace: Lector".
 # Al hacer push a main, Vercel publica el sitio solo.
 name: Actualizar Panorama
 
 on:
   schedule:
-    - cron: "0 11 * * *"   # 11:00 UTC = 6:00 a. m. Colombia, todos los dias
-    - cron: "30 18 * * *"  # 18:30 UTC = 1:30 p. m. Colombia, todos los dias
+    # cada hora: la hoja se actualiza a horas variables y GitHub retrasa o salta corridas programadas;
+    # solo hay commit (y deploy) cuando los datos cambian
+    - cron: "7 * * * *"
   workflow_dispatch:        # boton "Run workflow" para correrlo a mano
   push:                     # regenerar al cambiar la plantilla o el script (el commit del bot no toca estas rutas)
     branches: [main]

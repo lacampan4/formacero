@@ -213,6 +213,10 @@
       <select id="fRecurso"><option value="__all__">Todas las líneas</option></select>
     </div>
     <div class="field">
+      <label>Turno</label>
+      <select id="fTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option></select>
+    </div>
+    <div class="field">
       <label>Vista</label>
       <div class="granularity">
         <button data-g="day" class="active">Diaria</button>
@@ -774,6 +778,7 @@ function buildDatasetFromRows2D(rows2D, fuente) {
   const idxDescRecurso = findCol(headers, ['descripcion recurso']);
   const idxPeso = findCol(headers, ['peso']);
   const idxCantidad = findCol(headers, ['cantidad']);
+  const idxTurno = findCol(headers, ['turno']);
 
   if (idxFecha < 0 || idxRecurso < 0 || idxPeso < 0 || idxCantidad < 0 || idxDescProd < 0) {
     throw new Error('No se reconocieron las columnas esperadas (fecha, recurso, peso, cantidad, descripción producto).');
@@ -800,8 +805,9 @@ function buildDatasetFromRows2D(rows2D, fuente) {
 
     const cat = categoriaDe(descProd);
     const kg = peso * cantidad;
-    const key = iso + '|' + recurso + '|' + (nProd || descProd);
-    if (!agg[key]) agg[key] = { f: iso, r: recurso, p: nProd || descProd, c: cat, k: 0, u: 0 };
+    const turno = idxTurno >= 0 ? String(row[idxTurno] ?? '').trim().toUpperCase().charAt(0) : ''; // DIA→D, NOCHE→N
+    const key = iso + '|' + recurso + '|' + (nProd || descProd) + '|' + turno;
+    if (!agg[key]) agg[key] = { f: iso, r: recurso, p: nProd || descProd, c: cat, t: turno, k: 0, u: 0 };
     agg[key].k += kg;
     agg[key].u += cantidad;
 
@@ -822,7 +828,7 @@ function buildDatasetFromRows2D(rows2D, fuente) {
 
   if (nOk === 0) throw new Error('No se pudo interpretar ninguna fila (revisa el formato de fecha DD/MM/AAAA).');
 
-  const records = Object.values(agg).map(r => ({ f: r.f, r: r.r, p: r.p, c: r.c, k: Math.round(r.k * 100) / 100, u: Math.round(r.u * 100) / 100 }));
+  const records = Object.values(agg).map(r => ({ f: r.f, r: r.r, p: r.p, c: r.c, ...(r.t && { t: r.t }), k: Math.round(r.k * 100) / 100, u: Math.round(r.u * 100) / 100 }));
   for (const u in usuarios) usuarios[u].kg = Math.round(usuarios[u].kg * 10) / 10;
 
   return {
@@ -836,11 +842,12 @@ function buildDatasetFromRows2D(rows2D, fuente) {
 }
 
 // ---------- filter state ----------
-let state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', gran: 'day' };
+let state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', turno: '__all__', gran: 'day' };
 
 const fDesde = document.getElementById('fDesde');
 const fHasta = document.getElementById('fHasta');
 const fRecurso = document.getElementById('fRecurso');
+const fTurno = document.getElementById('fTurno');
 
 function rebuildFilterUI() {
   fDesde.min = fHasta.min = DATA.fecha_min;
@@ -855,7 +862,8 @@ function rebuildFilterUI() {
     opt.textContent = `${r} — ${DATA.recurso_desc[r]}`;
     fRecurso.appendChild(opt);
   }
-  state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', gran: state.gran || 'day' };
+  fTurno.value = '__all__';
+  state = { desde: DATA.fecha_min, hasta: DATA.fecha_max, recurso: '__all__', turno: '__all__', gran: state.gran || 'day' };
 }
 
 function renderBanner() {
@@ -900,6 +908,7 @@ function revertToOriginal() {
 fDesde.addEventListener('change', () => { state.desde = fDesde.value; render(); });
 fHasta.addEventListener('change', () => { state.hasta = fHasta.value; render(); });
 fRecurso.addEventListener('change', () => { state.recurso = fRecurso.value; render(); });
+fTurno.addEventListener('change', () => { state.turno = fTurno.value; render(); });
 document.querySelectorAll('.granularity button').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.granularity button').forEach(b => b.classList.remove('active'));
@@ -965,7 +974,7 @@ function formatBucketLabel(k, gran) {
   return new Date(k + 'T00:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
 }
 function getFiltered() {
-  return DATA.records.filter(x => x.f >= state.desde && x.f <= state.hasta && (state.recurso === '__all__' || x.r === state.recurso));
+  return DATA.records.filter(x => x.f >= state.desde && x.f <= state.hasta && (state.recurso === '__all__' || x.r === state.recurso) && (state.turno === '__all__' || x.t === state.turno));
 }
 
 // ---------- chart renderers (pure SVG, no external deps) ----------
@@ -2080,6 +2089,7 @@ function renderWeekdayDetail() {
     if (!dateSet.has(rec.f)) continue;
     if (rec.c !== 'P' && rec.c !== 'S') continue;
     if (recursoFilter !== '__all__' && rec.r !== recursoFilter) continue;
+    if (state.turno !== '__all__' && rec.t !== state.turno) continue;
     prodByRecurso[rec.r] = (prodByRecurso[rec.r] || 0) + rec.u;
   }
 

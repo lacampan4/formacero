@@ -363,7 +363,7 @@
       <input type="date" id="cHasta">
     </div>
     <div class="field">
-      <label>Turno</label>
+      <label>Turno (Koyo, Oki, Yoder)</label>
       <select id="cTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option></select>
     </div>
     <div class="field">
@@ -648,6 +648,8 @@ function clearStoredDataset() { try { localStorage.removeItem(LS_DATA_KEY); } ca
 const GRUPOS = ['CR 38x76', 'HR 38x76', 'CR 38x100', 'HR 38x100', 'Perfiles Ornamentacion', 'Cerramiento'];
 // Tipo = máquina que produce la línea.
 const TIPOS = ['Koyo', 'Oki', 'Yoder', 'Pequeñas'];
+// el filtro de turno (Día/Noche) solo cuenta estas máquinas; las pequeñas se excluyen aunque tengan turno
+const TURNO_MAQUINAS = ['KOYO', 'OKI', 'YODER'];
 function defaultTipoFor(r) {
   if (r === 'KOYO') return 'Koyo';
   if (r === 'OKI') return 'Oki';
@@ -1788,7 +1790,7 @@ function renderComparativa() {
   const byRecurso = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
-    if (compState.turno !== '__all__' && x.t !== compState.turno) continue;
+    if (compState.turno !== '__all__' && (x.t !== compState.turno || !TURNO_MAQUINAS.includes(x.r))) continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';
     if (compState.grupos.size > 0 && !compState.grupos.has(grupo)) continue;
@@ -1975,7 +1977,7 @@ function renderComparativa() {
   const buckets = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
-    if (compState.turno !== '__all__' && x.t !== compState.turno) continue;
+    if (compState.turno !== '__all__' && (x.t !== compState.turno || !TURNO_MAQUINAS.includes(x.r))) continue;
     if (x.c !== 'P' && x.c !== 'S') continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';

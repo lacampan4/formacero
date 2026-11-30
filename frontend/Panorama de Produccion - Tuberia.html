@@ -364,7 +364,7 @@
     </div>
     <div class="field">
       <label>Turno (Koyo, Oki, Yoder)</label>
-      <select id="cTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option></select>
+      <select id="cTurno"><option value="__all__">Todos</option><option value="D">Día</option><option value="N">Noche</option><option value="cmp">Comparar Día vs Noche</option></select>
     </div>
     <div class="field">
       <label>Vista del gráfico</label>
@@ -394,6 +394,18 @@
       <div class="chip-row" id="cTipoChips"></div>
     </div>
   </div>
+
+  <section id="secTurnoCmp" style="display:none;">
+    <h2>Comparativa Día vs Noche por máquina</h2>
+    <div class="desc">Koyo, Oki y Yoder en cada turno, según las fechas y los filtros de arriba. Unidades y kg de primera + segunda. El promedio divide las unidades entre los días en que ese turno tuvo producción (incluye sábados y domingos).</div>
+    <div id="turnoCmpBars"></div>
+    <div class="table-scroll">
+      <table id="tblTurnoCmp">
+        <thead><tr><th>Máquina</th><th>Turno</th><th class="num">Días con producción</th><th class="num">Unidades</th><th class="num">Prom. u/día</th><th class="num">Kg producidos</th><th class="num">% Segunda</th><th class="num">% Merma</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
 
   <section>
     <h2>Tendencia comparativa</h2>
@@ -1775,7 +1787,89 @@ function collapseCompRows(tblId, expandedSet) {
 document.querySelectorAll('#tblCompGrupo th').forEach(th => th.addEventListener('click', () => collapseCompRows('tblCompGrupo', compState.expandedGrupo)));
 document.querySelectorAll('#tblCompTipo th').forEach(th => th.addEventListener('click', () => collapseCompRows('tblCompTipo', compState.expandedTipo)));
 
+// 'cmp' = ambos turnos (Día y Noche) de las máquinas con turno
+function pasaTurno(x) {
+  if (compState.turno === '__all__') return true;
+  if (!TURNO_MAQUINAS.includes(x.r)) return false;
+  return compState.turno === 'cmp' ? (x.t === 'D' || x.t === 'N') : x.t === compState.turno;
+}
+
+function renderTurnoCmp() {
+  const sec = document.getElementById('secTurnoCmp');
+  sec.style.display = compState.turno === 'cmp' ? '' : 'none';
+  if (compState.turno !== 'cmp') return;
+  const TURNOS = [['D', 'Día', '#e0a100'], ['N', 'Noche', '#34495e']];
+  const acc = {};
+  let primera = null, ultima = null;
+  for (const x of DATA.records) {
+    if (x.f < compState.desde || x.f > compState.hasta || !pasaTurno(x)) continue;
+    const cfg = CONFIG[x.r] || { tipo: 'Pequeñas', grupo: '' };
+    if (compState.grupos.size > 0 && !compState.grupos.has(cfg.grupo || 'Sin grupo')) continue;
+    if (compState.tipos.size > 0 && !compState.tipos.has(cfg.tipo)) continue;
+    if (!acc[x.r]) acc[x.r] = {};
+    const a = acc[x.r][x.t] || (acc[x.r][x.t] = { u: 0, kg: 0, seg: 0, chat: 0, dias: new Set() });
+    if (x.c === 'C') a.chat += x.k;
+    else if (x.c === 'P' || x.c === 'S') {
+      a.u += x.u; a.kg += x.k;
+      if (x.c === 'S') a.seg += x.k;
+      if (x.u > 0) a.dias.add(x.f);
+    } else continue;
+    if (!primera || x.f < primera) primera = x.f;
+    if (!ultima || x.f > ultima) ultima = x.f;
+  }
+  const maquinas = TURNO_MAQUINAS.filter(r => acc[r]);
+  const bars = document.getElementById('turnoCmpBars');
+  const body = document.querySelector('#tblTurnoCmp tbody');
+  if (!maquinas.length) {
+    bars.innerHTML = '';
+    body.innerHTML = '<tr><td colspan="8" class="empty">No hay datos con turno Día/Noche para los filtros seleccionados</td></tr>';
+    return;
+  }
+  const stats = (r, t) => {
+    const a = acc[r][t];
+    if (!a) return null;
+    return { dias: a.dias.size, u: a.u, kg: a.kg, prom: a.dias.size ? a.u / a.dias.size : 0,
+      seg: a.kg > 0 ? a.seg / a.kg * 100 : 0, merma: (a.kg + a.chat) > 0 ? a.chat / (a.kg + a.chat) * 100 : 0 };
+  };
+  const dif = (d, n) => n > 0 ? `${d >= n ? '+' : ''}${fmt((d - n) / n * 100, 1)}%` : '—';
+
+  bars.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Promedio de unidades por día con producción · datos con turno entre ${esc(primera)} y ${esc(ultima)}</div>` +
+    maquinas.map(r => {
+      const d = stats(r, 'D'), n = stats(r, 'N');
+      // escala propia de cada máquina: las unidades de una y otra no son comparables
+      const max = Math.max(1, d ? d.prom : 0, n ? n.prom : 0);
+      let nota = 'Solo hay datos de un turno';
+      if (d && n && d.prom > 0 && n.prom > 0) {
+        const alto = Math.max(d.prom, n.prom), bajo = Math.min(d.prom, n.prom);
+        nota = alto === bajo ? 'Ambos turnos iguales' : `${d.prom > n.prom ? 'Día' : 'Noche'} produce ${fmt((alto - bajo) / bajo * 100, 1)}% más por día`;
+      }
+      return `<div style="margin-bottom:16px;"><div style="margin-bottom:5px;font-size:13px;"><strong>${esc(r)}</strong> <span style="color:var(--muted);font-size:12px;">· ${nota}</span></div>` +
+        TURNOS.map(([t, nombre, color]) => {
+          const s = stats(r, t);
+          return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;">
+            <span style="width:46px;">${nombre}</span>
+            <span style="flex:1;background:#f0f0f0;border-radius:4px;height:14px;overflow:hidden;"><span style="display:block;height:100%;width:${s ? s.prom / max * 100 : 0}%;background:${color};"></span></span>
+            <span style="width:80px;text-align:right;">${s ? fmt(s.prom) + ' u' : '—'}</span></div>`;
+        }).join('') + '</div>';
+    }).join('');
+
+  body.innerHTML = maquinas.map(r => {
+    const filas = TURNOS.map(([t, nombre, color]) => {
+      const s = stats(r, t);
+      return `<tr><td><strong>${esc(r)}</strong></td><td><span class="dot" style="background:${color};display:inline-block;margin-right:6px;"></span>${nombre}</td>` +
+        (s ? `<td class="num">${s.dias}</td><td class="num">${fmt(s.u)}</td><td class="num">${fmt(s.prom)}</td><td class="num">${fmt(s.kg)}</td>
+          <td class="num">${fmt(s.seg, 2)}%</td><td class="num">${fmt(s.merma, 2)}%</td>` : '<td class="num" colspan="6">Sin datos</td>') + '</tr>';
+    }).join('');
+    const d = stats(r, 'D'), n = stats(r, 'N');
+    const pts = (a, b) => `${a >= b ? '+' : ''}${fmt(a - b, 2)} pts`;
+    return filas + (d && n ? `<tr style="color:var(--muted);font-size:12px;border-bottom:2px solid var(--border);"><td></td><td>Día vs Noche</td>
+      <td class="num">${d.dias - n.dias > 0 ? '+' : ''}${d.dias - n.dias}</td><td class="num">${dif(d.u, n.u)}</td><td class="num">${dif(d.prom, n.prom)}</td><td class="num">${dif(d.kg, n.kg)}</td>
+      <td class="num">${pts(d.seg, n.seg)}</td><td class="num">${pts(d.merma, n.merma)}</td></tr>` : '');
+  }).join('');
+}
+
 function renderComparativa() {
+  renderTurnoCmp();
   const nDias = Math.max(1, (new Date(compState.hasta) - new Date(compState.desde)) / 86400000 + 1);
   let nDiasLaborables = 0;
   {
@@ -1790,7 +1884,7 @@ function renderComparativa() {
   const byRecurso = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
-    if (compState.turno !== '__all__' && (x.t !== compState.turno || !TURNO_MAQUINAS.includes(x.r))) continue;
+    if (!pasaTurno(x)) continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';
     if (compState.grupos.size > 0 && !compState.grupos.has(grupo)) continue;
@@ -1977,7 +2071,7 @@ function renderComparativa() {
   const buckets = {};
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta) continue;
-    if (compState.turno !== '__all__' && (x.t !== compState.turno || !TURNO_MAQUINAS.includes(x.r))) continue;
+    if (!pasaTurno(x)) continue;
     if (x.c !== 'P' && x.c !== 'S') continue;
     const cfg = CONFIG[x.r] || { meta: 0, tipo: 'Pequeñas', grupo: '' };
     const grupo = cfg.grupo || 'Sin grupo';

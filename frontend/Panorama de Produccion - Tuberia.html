@@ -1148,7 +1148,7 @@ function renderMultiLineChart(labels, series, opts) {
   if (!n || !series.length) return '<div class="empty">Sin datos para el filtro seleccionado</div>';
   // opts.W/H = tamaño real del contenedor, para que puntos y textos no se deformen
   const W = opts.W || 1000, H = opts.H || 320;
-  const padL = 56, padR = 20, padT = opts.showValues ? 18 : 10, padB = 34;
+  const padL = 56, padR = 20, padT = opts.showValues ? 18 : 10, padB = opts.rotateX ? 62 : 34;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const allVals = series.flatMap(se => se.values.concat((se.meta || []).filter(v => v != null)));
   const dataMax = Math.max(1, ...allVals);
@@ -1201,7 +1201,10 @@ function renderMultiLineChart(labels, series, opts) {
   const skip = Math.max(1, Math.ceil(n / maxXLabels));
   let xLabels = '';
   for (let i = 0; i < n; i += skip) {
-    xLabels += `<text x="${px(i).toFixed(1)}" y="${H - padB + 16}" font-size="10" fill="#777777" text-anchor="middle">${esc(labels[i])}</text>`;
+    // opts.rotateX: etiquetas inclinadas para que quepan todas (una por punto)
+    xLabels += opts.rotateX
+      ? `<text transform="translate(${px(i).toFixed(1)},${yBase + 10}) rotate(-45)" font-size="10" fill="#777777" text-anchor="end">${esc(labels[i])}</text>`
+      : `<text x="${px(i).toFixed(1)}" y="${H - padB + 16}" font-size="10" fill="#777777" text-anchor="middle">${esc(labels[i])}</text>`;
   }
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
     ${gridLines}${paths}${valueLabels}${yLabels}${xLabels}
@@ -1899,26 +1902,31 @@ function renderTurnoCmp() {
       <div style="font-size:14px;margin-bottom:6px;"><strong>${esc(r)}</strong>
         <span style="margin-left:14px;font-size:12px;color:var(--muted);">${TURNOS.map(([, nombre, color]) => `<span style="margin-right:12px;"><span class="dot" style="background:${color};display:inline-block;margin-right:5px;"></span>${nombre}</span>`).join('')}</span></div>` +
       VISTAS.map(([g, titulo]) => `<div style="font-size:12px;color:var(--muted);margin:8px 0 2px;">${titulo}</div>
-        <div class="chart-wrap" id="turnoLine_${r}_${g}" style="height:${g === 'day' ? 280 : 230}px;"></div>`).join('') + '</div>').join('');
+        <div class="chart-wrap" id="turnoLine_${r}_${g}" style="height:${g === 'day' ? 320 : 230}px;"></div>`).join('') + '</div>').join('');
 
   for (const r of maquinas) {
     const dias = lin[r] || {};
     for (const [g] of VISTAS) {
       const b = {}; // b[bucket] = { D, N, diasD, diasN, sin }
       const get = bk => b[bk] || (b[bk] = { D: 0, N: 0, diasD: 0, diasN: 0, sin: 0 });
+      // vista diaria: todos los días del calendario, los que no tienen producción quedan en 0
+      if (g === 'day') for (let d = new Date(primera + 'T00:00:00'), fin = new Date(ultima + 'T00:00:00'); d <= fin; d.setDate(d.getDate() + 1))
+        get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
       for (const [f, tt] of Object.entries(dias)) {
         const o = get(bucketKey(f, g));
         for (const t of ['D', 'N']) if (tt[t] > 0) { o[t] += tt[t]; o['dias' + t]++; }
       }
       for (const [f, u] of Object.entries(sinT[r] || {})) get(bucketKey(f, g)).sin += u;
       const bks = Object.keys(b).sort();
-      const labels = bks.map(k => formatBucketLabel(k, g) + (incompleto(k, g) ? '*' : ''));
+      const labels = bks.map(k => g === 'day'
+        ? new Date(k + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,| de/g, '')
+        : formatBucketLabel(k, g) + (incompleto(k, g) ? '*' : ''));
       const series = TURNOS.map(([t, nombre, color]) => ({ name: nombre, color, values: bks.map(bk => b[bk][t]) }));
       const id = `turnoLine_${r}_${g}`, el = document.getElementById(id);
       const W = Math.max(320, Math.round(el.clientWidth || 1000)), H = Math.round(el.clientHeight || 260);
       el.innerHTML = renderMultiLineChart(labels, series, {
         W, H, unit: 'u', allDots: true, dotR: bks.length > 45 ? 3 : 4, showValues: bks.length * 60 <= W,
-        maxXLabels: Math.max(4, Math.floor(W / (g === 'day' ? 46 : 70))),
+        maxXLabels: g === 'day' ? Math.max(4, Math.floor(W / 14)) : Math.max(4, Math.floor(W / 70)), rotateX: g === 'day',
       });
       setupChartHover(id, {
         n: labels.length, W, padL: 56, padR: 20, mode: 'point',
@@ -1930,6 +1938,7 @@ function renderTurnoCmp() {
             return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span>${nombre}: <strong>${fmt(o[t])} u</strong>` +
               (g !== 'day' ? ` <span style="color:var(--muted)">· ${n} día(s) · ${n ? fmt(o[t] / n) : 0} u/día</span>` : '') + '</div>';
           };
+          if (g === 'day' && !o.D && !o.N && !o.sin) return `<div class="tt-title">${esc(r)} · ${esc(titulo)}</div><div class="tt-row" style="color:var(--muted)">Sin producción registrada</div>`;
           const pd = o.diasD ? o.D / o.diasD : 0, pn = o.diasN ? o.N / o.diasN : 0;
           return `<div class="tt-title">${esc(r)} · ${esc(titulo)}</div>` + TURNOS.map(([t, nombre, color]) => fila(t, nombre, color)).join('') +
             (pd > 0 && pn > 0 ? `<div class="tt-row" style="color:var(--muted)">Día vs Noche${g !== 'day' ? ' (prom. u/día)' : ''}: ${dif(pd, pn)}</div>` : '') +

@@ -399,6 +399,7 @@
     <h2>Comparativa Día vs Noche por máquina</h2>
     <div class="desc">Koyo, Oki y Yoder en cada turno, según las fechas y los filtros de arriba. Unidades y kg de primera + segunda. El promedio divide las unidades entre los días en que ese turno tuvo producción (incluye sábados y domingos).</div>
     <div id="turnoCmpBars"></div>
+    <div id="turnoCmpLines"></div>
     <div class="table-scroll">
       <table id="tblTurnoCmp">
         <thead><tr><th>Máquina</th><th>Turno</th><th class="num">Días con producción</th><th class="num">Unidades</th><th class="num">Prom. u/día</th><th class="num">Kg producidos</th><th class="num">% Segunda</th><th class="num">% Merma</th></tr></thead>
@@ -1799,7 +1800,7 @@ function renderTurnoCmp() {
   sec.style.display = compState.turno === 'cmp' ? '' : 'none';
   if (compState.turno !== 'cmp') return;
   const TURNOS = [['D', 'Día', '#e0a100'], ['N', 'Noche', '#34495e']];
-  const acc = {};
+  const acc = {}, lin = {}; // lin[máquina][bucket][turno] = unidades, para la tendencia
   let primera = null, ultima = null;
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta || !pasaTurno(x)) continue;
@@ -1811,6 +1812,8 @@ function renderTurnoCmp() {
     if (x.c === 'C') a.chat += x.k;
     else if (x.c === 'P' || x.c === 'S') {
       a.u += x.u; a.kg += x.k;
+      const bk = bucketKey(x.f, compState.gran), bm = lin[x.r] || (lin[x.r] = {}), bt = bm[bk] || (bm[bk] = {});
+      bt[x.t] = (bt[x.t] || 0) + x.u;
       if (x.c === 'S') a.seg += x.k;
       if (x.u > 0) a.dias.add(x.f);
     } else continue;
@@ -1820,8 +1823,9 @@ function renderTurnoCmp() {
   const maquinas = TURNO_MAQUINAS.filter(r => acc[r]);
   const bars = document.getElementById('turnoCmpBars');
   const body = document.querySelector('#tblTurnoCmp tbody');
+  const lines = document.getElementById('turnoCmpLines');
   if (!maquinas.length) {
-    bars.innerHTML = '';
+    bars.innerHTML = ''; lines.innerHTML = '';
     body.innerHTML = '<tr><td colspan="8" class="empty">No hay datos con turno Día/Noche para los filtros seleccionados</td></tr>';
     return;
   }
@@ -1852,6 +1856,28 @@ function renderTurnoCmp() {
             <span style="width:80px;text-align:right;">${s ? fmt(s.prom) + ' u' : '—'}</span></div>`;
         }).join('') + '</div>';
     }).join('');
+
+  // tendencia Día vs Noche: un gráfico por máquina (escalas distintas), mismo eje de períodos para las tres
+  const bks = [...new Set(maquinas.flatMap(r => Object.keys(lin[r] || {})))].sort();
+  const labels = bks.map(k => formatBucketLabel(k, compState.gran));
+  lines.innerHTML = `<div style="font-size:12px;color:var(--muted);margin:8px 0 4px;">Unidades (primera + segunda) por turno en el tiempo · vista ${compState.gran === 'day' ? 'diaria' : compState.gran === 'month' ? 'mensual' : 'semanal'}</div>` +
+    maquinas.map(r => `<div style="margin:14px 0 18px;"><div style="font-size:13px;margin-bottom:4px;"><strong>${esc(r)}</strong></div>
+      <div class="chart-wrap" id="turnoLine_${r}" style="height:260px;"></div>
+      <div class="legend-row">${TURNOS.map(([, nombre, color]) => `<span><span class="dot" style="background:${color}"></span>${nombre}</span>`).join('')}</div></div>`).join('');
+  for (const r of maquinas) {
+    const series = TURNOS.map(([t, nombre, color]) => ({ name: nombre, color, values: bks.map(bk => ((lin[r] || {})[bk] || {})[t] || 0) }));
+    const el = document.getElementById('turnoLine_' + r);
+    el.innerHTML = renderMultiLineChart(labels, series, { maxXLabels: Math.max(4, Math.floor((el.clientWidth || 1000) / 80)), unit: 'u' });
+    setupChartHover('turnoLine_' + r, {
+      n: labels.length, W: 1000, padL: 56, padR: 20, mode: 'point',
+      buildTooltip: (i) => {
+        const [d, n] = series.map(se => se.values[i]);
+        return `<div class="tt-title">${esc(r)} · ${esc(labels[i])}</div>` +
+          series.map(se => `<div class="tt-row"><span class="tt-dot" style="background:${se.color}"></span>${se.name}: ${fmt(se.values[i])} u</div>`).join('') +
+          (d > 0 && n > 0 ? `<div class="tt-row" style="color:var(--muted)">Día vs Noche: ${dif(d, n)}</div>` : '');
+      },
+    });
+  }
 
   body.innerHTML = maquinas.map(r => {
     const filas = TURNOS.map(([t, nombre, color]) => {

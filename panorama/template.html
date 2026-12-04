@@ -1146,8 +1146,9 @@ function renderMultiLineChart(labels, series, opts) {
   const unit = opts.unit || 'kg';
   const n = labels.length;
   if (!n || !series.length) return '<div class="empty">Sin datos para el filtro seleccionado</div>';
-  const W = 1000, H = 320;
-  const padL = 56, padR = 20, padT = 10, padB = 34;
+  // opts.W/H = tamaño real del contenedor, para que puntos y textos no se deformen
+  const W = opts.W || 1000, H = opts.H || 320;
+  const padL = 56, padR = 20, padT = opts.showValues ? 18 : 10, padB = 34;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const allVals = series.flatMap(se => se.values.concat((se.meta || []).filter(v => v != null)));
   const dataMax = Math.max(1, ...allVals);
@@ -1170,14 +1171,21 @@ function renderMultiLineChart(labels, series, opts) {
     yLabels += `<text x="${padL - 8}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#777777" text-anchor="end">${fmtShort(v)}</text>`;
   }
   const px = i => n > 1 ? padL + i * step : padL + plotW / 2;
-  const showDots = n <= 60;
-  let paths = '';
+  const showDots = opts.allDots || n <= 60;
+  const dotR = opts.dotR || 2.4;
+  let paths = '', valueLabels = '';
   for (const se of series) {
     const pts = se.values.map((v, i) => [px(i), yBase - (v / yMax) * plotH]);
     const linePath = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
     const circles = showDots ? pts.map((p, i) =>
-      `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="${se.color}"><title>${esc(labels[i])} · ${esc(se.name)}: ${fmtShort(se.values[i])} ${unit}</title></circle>`
+      `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${dotR}" fill="${se.color}" stroke="#fff" stroke-width="${dotR > 3 ? 1.2 : 0}"><title>${esc(labels[i])} · ${esc(se.name)}: ${fmtShort(se.values[i])} ${unit}</title></circle>`
     ).join('') : '';
+    // valor sobre el punto si es el mayor de su período, debajo si no (evita que se monten)
+    if (opts.showValues) pts.forEach((p, i) => {
+      const top = series.every(o => o.values[i] <= se.values[i]);
+      const y = top ? p[1] - dotR - 4 : Math.min(yBase - 2, p[1] + dotR + 11);
+      valueLabels += `<text x="${p[0].toFixed(1)}" y="${y.toFixed(1)}" font-size="10" font-weight="600" fill="${se.color}" text-anchor="middle">${fmtShort(se.values[i])}</text>`;
+    });
     let metaPath = '';
     if (se.meta) {
       let d = '', open = false;
@@ -1196,7 +1204,7 @@ function renderMultiLineChart(labels, series, opts) {
     xLabels += `<text x="${px(i).toFixed(1)}" y="${H - padB + 16}" font-size="10" fill="#777777" text-anchor="middle">${esc(labels[i])}</text>`;
   }
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
-    ${gridLines}${paths}${yLabels}${xLabels}
+    ${gridLines}${paths}${valueLabels}${yLabels}${xLabels}
     <line x1="${padL}" y1="${yBase}" x2="${W - padR}" y2="${yBase}" stroke="#ccc" stroke-width="1"/>
   </svg>`;
 }
@@ -1800,7 +1808,7 @@ function renderTurnoCmp() {
   sec.style.display = compState.turno === 'cmp' ? '' : 'none';
   if (compState.turno !== 'cmp') return;
   const TURNOS = [['D', 'Día', '#e0a100'], ['N', 'Noche', '#34495e']];
-  const acc = {}, lin = {}; // lin[máquina][bucket][turno] = unidades, para la tendencia
+  const acc = {}, lin = {}; // lin[máquina][fecha][turno] = unidades, para las tendencias
   let primera = null, ultima = null;
   for (const x of DATA.records) {
     if (x.f < compState.desde || x.f > compState.hasta || !pasaTurno(x)) continue;
@@ -1812,8 +1820,8 @@ function renderTurnoCmp() {
     if (x.c === 'C') a.chat += x.k;
     else if (x.c === 'P' || x.c === 'S') {
       a.u += x.u; a.kg += x.k;
-      const bk = bucketKey(x.f, compState.gran), bm = lin[x.r] || (lin[x.r] = {}), bt = bm[bk] || (bm[bk] = {});
-      bt[x.t] = (bt[x.t] || 0) + x.u;
+      const dm = lin[x.r] || (lin[x.r] = {}), dd = dm[x.f] || (dm[x.f] = {});
+      dd[x.t] = (dd[x.t] || 0) + x.u;
       if (x.c === 'S') a.seg += x.k;
       if (x.u > 0) a.dias.add(x.f);
     } else continue;
@@ -1857,26 +1865,78 @@ function renderTurnoCmp() {
         }).join('') + '</div>';
     }).join('');
 
-  // tendencia Día vs Noche: un gráfico por máquina (escalas distintas), mismo eje de períodos para las tres
-  const bks = [...new Set(maquinas.flatMap(r => Object.keys(lin[r] || {})))].sort();
-  const labels = bks.map(k => formatBucketLabel(k, compState.gran));
-  lines.innerHTML = `<div style="font-size:12px;color:var(--muted);margin:8px 0 4px;">Unidades (primera + segunda) por turno en el tiempo · vista ${compState.gran === 'day' ? 'diaria' : compState.gran === 'month' ? 'mensual' : 'semanal'}</div>` +
-    maquinas.map(r => `<div style="margin:14px 0 18px;"><div style="font-size:13px;margin-bottom:4px;"><strong>${esc(r)}</strong></div>
-      <div class="chart-wrap" id="turnoLine_${r}" style="height:260px;"></div>
-      <div class="legend-row">${TURNOS.map(([, nombre, color]) => `<span><span class="dot" style="background:${color}"></span>${nombre}</span>`).join('')}</div></div>`).join('');
+  // producción de estas máquinas sin turno registrado en la hoja (no entra en Día/Noche; se avisa para no ocultarla)
+  const sinT = {};
+  for (const x of DATA.records) {
+    if (x.f < compState.desde || x.f > compState.hasta || !TURNO_MAQUINAS.includes(x.r) || x.t === 'D' || x.t === 'N') continue;
+    if (x.c !== 'P' && x.c !== 'S' || !(x.u > 0) || x.f < primera || x.f > ultima) continue;
+    const cfg = CONFIG[x.r] || { tipo: 'Pequeñas', grupo: '' };
+    if (compState.grupos.size > 0 && !compState.grupos.has(cfg.grupo || 'Sin grupo')) continue;
+    if (compState.tipos.size > 0 && !compState.tipos.has(cfg.tipo)) continue;
+    const m = sinT[x.r] || (sinT[x.r] = {});
+    m[x.f] = (m[x.f] || 0) + x.u;
+  }
+  const sinFechas = [...new Set(Object.values(sinT).flatMap(Object.keys))].sort();
+  const fmtFecha = f => new Date(f + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: '2-digit', month: 'short' });
+
+  // tendencias Día vs Noche: por máquina (escalas distintas), vista diaria, semanal y mensual a la vez
+  const VISTAS = [['day', 'Diaria'], ['week', 'Semanal (semana desde el lunes)'], ['month', 'Mensual']];
+  // período incompleto = empieza antes del primer dato con turno o termina después del último
+  const incompleto = (bk, gran) => {
+    if (gran === 'day') return false;
+    let a = bk, b;
+    if (gran === 'month') { const [y, m] = bk.split('-'); b = bk + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0'); a = bk + '-01'; }
+    else { const d = new Date(bk + 'T00:00:00'); d.setDate(d.getDate() + 6); b = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    return a < primera || b > ultima;
+  };
+  lines.innerHTML = `<div style="font-size:12px;color:var(--muted);margin:16px 0 4px;line-height:1.5;">
+      Unidades (primera + segunda) de cada turno. Datos con turno entre <strong>${esc(fmtFecha(primera))}</strong> y <strong>${esc(fmtFecha(ultima))}</strong>
+      (la hoja registra el turno solo desde esa fecha). Los períodos marcados con <strong>*</strong> están incompletos: no compares su total con uno completo, mira el promedio por día en el detalle (pasa el mouse sobre un punto).</div>` +
+    (sinFechas.length ? `<div style="font-size:12px;margin:6px 0;padding:8px 10px;border-radius:6px;background:#fff6e0;color:#7a5a00;">
+      ⚠ Hay producción de ${Object.keys(sinT).map(esc).join(', ')} <strong>sin turno registrado</strong> en la hoja en ${sinFechas.length} día(s): ${sinFechas.map(f => esc(fmtFecha(f))).join(', ')}.
+      Esas unidades no aparecen como Día ni Noche (se muestran aparte en el detalle de cada punto).</div>` : '') +
+    maquinas.map(r => `<div style="margin:18px 0 22px;padding-top:10px;border-top:1px solid var(--border);">
+      <div style="font-size:14px;margin-bottom:6px;"><strong>${esc(r)}</strong>
+        <span style="margin-left:14px;font-size:12px;color:var(--muted);">${TURNOS.map(([, nombre, color]) => `<span style="margin-right:12px;"><span class="dot" style="background:${color};display:inline-block;margin-right:5px;"></span>${nombre}</span>`).join('')}</span></div>` +
+      VISTAS.map(([g, titulo]) => `<div style="font-size:12px;color:var(--muted);margin:8px 0 2px;">${titulo}</div>
+        <div class="chart-wrap" id="turnoLine_${r}_${g}" style="height:${g === 'day' ? 280 : 230}px;"></div>`).join('') + '</div>').join('');
+
   for (const r of maquinas) {
-    const series = TURNOS.map(([t, nombre, color]) => ({ name: nombre, color, values: bks.map(bk => ((lin[r] || {})[bk] || {})[t] || 0) }));
-    const el = document.getElementById('turnoLine_' + r);
-    el.innerHTML = renderMultiLineChart(labels, series, { maxXLabels: Math.max(4, Math.floor((el.clientWidth || 1000) / 80)), unit: 'u' });
-    setupChartHover('turnoLine_' + r, {
-      n: labels.length, W: 1000, padL: 56, padR: 20, mode: 'point',
-      buildTooltip: (i) => {
-        const [d, n] = series.map(se => se.values[i]);
-        return `<div class="tt-title">${esc(r)} · ${esc(labels[i])}</div>` +
-          series.map(se => `<div class="tt-row"><span class="tt-dot" style="background:${se.color}"></span>${se.name}: ${fmt(se.values[i])} u</div>`).join('') +
-          (d > 0 && n > 0 ? `<div class="tt-row" style="color:var(--muted)">Día vs Noche: ${dif(d, n)}</div>` : '');
-      },
-    });
+    const dias = lin[r] || {};
+    for (const [g] of VISTAS) {
+      const b = {}; // b[bucket] = { D, N, diasD, diasN, sin }
+      const get = bk => b[bk] || (b[bk] = { D: 0, N: 0, diasD: 0, diasN: 0, sin: 0 });
+      for (const [f, tt] of Object.entries(dias)) {
+        const o = get(bucketKey(f, g));
+        for (const t of ['D', 'N']) if (tt[t] > 0) { o[t] += tt[t]; o['dias' + t]++; }
+      }
+      for (const [f, u] of Object.entries(sinT[r] || {})) get(bucketKey(f, g)).sin += u;
+      const bks = Object.keys(b).sort();
+      const labels = bks.map(k => formatBucketLabel(k, g) + (incompleto(k, g) ? '*' : ''));
+      const series = TURNOS.map(([t, nombre, color]) => ({ name: nombre, color, values: bks.map(bk => b[bk][t]) }));
+      const id = `turnoLine_${r}_${g}`, el = document.getElementById(id);
+      const W = Math.max(320, Math.round(el.clientWidth || 1000)), H = Math.round(el.clientHeight || 260);
+      el.innerHTML = renderMultiLineChart(labels, series, {
+        W, H, unit: 'u', allDots: true, dotR: bks.length > 45 ? 3 : 4, showValues: bks.length * 60 <= W,
+        maxXLabels: Math.max(4, Math.floor(W / (g === 'day' ? 46 : 70))),
+      });
+      setupChartHover(id, {
+        n: labels.length, W, padL: 56, padR: 20, mode: 'point',
+        buildTooltip: (i) => {
+          const o = b[bks[i]];
+          const titulo = g === 'day' ? fmtFecha(bks[i]) : labels[i] + (incompleto(bks[i], g) ? ' (período incompleto)' : '');
+          const fila = (t, nombre, color) => {
+            const n = o['dias' + t];
+            return `<div class="tt-row"><span class="tt-dot" style="background:${color}"></span>${nombre}: <strong>${fmt(o[t])} u</strong>` +
+              (g !== 'day' ? ` <span style="color:var(--muted)">· ${n} día(s) · ${n ? fmt(o[t] / n) : 0} u/día</span>` : '') + '</div>';
+          };
+          const pd = o.diasD ? o.D / o.diasD : 0, pn = o.diasN ? o.N / o.diasN : 0;
+          return `<div class="tt-title">${esc(r)} · ${esc(titulo)}</div>` + TURNOS.map(([t, nombre, color]) => fila(t, nombre, color)).join('') +
+            (pd > 0 && pn > 0 ? `<div class="tt-row" style="color:var(--muted)">Día vs Noche${g !== 'day' ? ' (prom. u/día)' : ''}: ${dif(pd, pn)}</div>` : '') +
+            (o.sin > 0 ? `<div class="tt-row" style="color:#b7791f">Sin turno registrado: ${fmt(o.sin)} u</div>` : '');
+        },
+      });
+    }
   }
 
   body.innerHTML = maquinas.map(r => {
